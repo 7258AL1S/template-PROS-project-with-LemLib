@@ -23,6 +23,10 @@ void auto1(int StopFlag);
  */
 void auto2(int StopFlag);
 
+// 仅 autonomous 使用：StopFlag 为 1 或 2 时在对应阶段结束后停止。
+void autoFarAWP(int StopFlag);
+void auto45Begining(int StopFlag);
+
 /**
  * @brief Skill 自动程序入口
  * @param StopFlag 预留给与其他自动程序一致的分段停止参数
