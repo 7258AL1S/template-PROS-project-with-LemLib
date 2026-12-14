@@ -155,7 +155,7 @@ void autonomous() {
 			auto1(2);
 			break;
 		case 4:
-			auto2(4);
+			autoFarAWP(2);
 			break;
 		case 5:
 			auto1(1);
