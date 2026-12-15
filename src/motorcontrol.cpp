@@ -1401,6 +1401,103 @@ void GoForWardCurveIMU(float Power, float Target, float FullTime, float DecelDis
 	right_motors.brake();
 }
 
+// 仅 autonomous 使用，不得在 opcontrol 循环内调用。
+// Heading 有值时按绝对航向规划前进劣弧，否则按有符号弧长和圆心侧规划。
+static void runArcCurve(float Power, Length ArcLength, std::optional<Angle> Heading,
+                        Time FullTime, Length Radius, Length DecelDist) {
+	constexpr double kWheelRadius = 1.0;          // 2 英寸纵向定位轮，直连
+	constexpr double kArrivalIn = 0.2;
+	constexpr double kArrivalRad = to_stRad(0.5_stDeg);
+	constexpr double kHeadingKp = 1.15;           // 差速功率/弧度，约 0.02/度
+	constexpr double kBreakawayPower = 0.02;
+	constexpr uint32_t kRampMs = 100;
+	constexpr uint32_t kPeriodMs = 10;
+
+	const uint32_t startTime = pros::millis();
+	left_motors.setBrakeMode(lemlib::BrakeMode::BRAKE);
+	right_motors.setBrakeMode(lemlib::BrakeMode::BRAKE);
+	const auto stop = [] {
+		left_motors.brake();
+		right_motors.brake();
+	};
+	walkDistDisplay = walkTargetDisplay = 0.0f;
+	const double timeout = to_msec(FullTime);
+	const double radius = std::fabs(to_in(Radius));
+	const double decel = to_in(DecelDist);
+	const double startWheel = to_stRad(horizontalEncoder.getAngle());
+	const double startHeading = to_stRad(imu.getRotation());
+	if (!std::isfinite(Power) || Power <= 0 || !std::isfinite(timeout) || timeout <= 0 ||
+	    !std::isfinite(radius) || radius == 0 || !std::isfinite(decel) || decel < 0 ||
+	    !std::isfinite(startWheel) || !std::isfinite(startHeading)) {
+		stop();
+		return;
+	}
+
+	// 只在规划时取最短角。IMU 返回连续转角，途中跨过 0° 不会切换转向。
+	double distance = to_in(ArcLength);
+	double sweep = distance / to_in(Radius);
+	if (Heading) {
+		sweep = std::remainder(to_stRad(*Heading) - startHeading, 2.0 * M_PI);
+		if (std::fabs(std::fabs(sweep) - M_PI) < 1e-9)
+			sweep = std::copysign(M_PI, to_in(Radius));
+		distance = radius * std::fabs(sweep);
+	}
+	if (!std::isfinite(distance) || distance == 0 || std::fabs(sweep) > M_PI + 1e-9) {
+		stop();
+		return;
+	}
+
+	walkTargetDisplay = distance;
+	const double driveDir = std::copysign(1.0, distance);
+	const double turnDir = std::copysign(1.0, sweep);
+	const double maxPower = std::fmin(Power, 1.0);
+	const double halfTrack = to_in(track_width) / 2.0;
+	// 差速底盘内外轮半径为 R ± 半轮距。先按外轮归一化，小半径允许内轮反转。
+	const double driveRatio = radius / (radius + halfTrack);
+	const double turnRatio = halfTrack / (radius + halfTrack);
+
+	while (!pros::competition::is_disabled()) {
+		const uint32_t elapsed = pros::millis() - startTime;
+		if (elapsed >= timeout) break;
+		// 单个纵向定位轮直接近似弧长，不重置编码器或 IMU。
+		const double traveled = (to_stRad(horizontalEncoder.getAngle()) - startWheel) * kWheelRadius;
+		const double turned = to_stRad(imu.getRotation()) - startHeading;
+		if (!std::isfinite(traveled) || !std::isfinite(turned)) break;
+		walkDistDisplay = traveled;
+		const double progress = driveDir * traveled;
+		// 航向模式以 IMU 为终点判据，把剩余角换成英寸，避免定位轮偏置导致提前刹停。
+		const double angleLeft = turnDir * (sweep - turned);
+		const double remaining = Heading ? radius * angleLeft : std::fabs(distance) - progress;
+		if (Heading ? angleLeft <= kArrivalRad : remaining <= kArrivalIn) break;
+
+		const double slope = decel > 0 ? std::fmin(1.0, remaining / decel) : 1.0;
+		const double ramp = std::fmin(1.0, static_cast<double>(elapsed) / kRampMs);
+		const double power = ramp * std::fmin(maxPower, std::fmax(kBreakawayPower, maxPower * slope));
+		// 由 s = Rθ 得到这一拍应有的航向。落后则加大差速，超前则收小，保留原转向。
+		const double expected = turnDir * std::fmin(std::fabs(sweep), std::fmax(0.0, progress / radius));
+		const double correction = kHeadingKp * (expected - turned);
+		const double turn = turnDir * power * turnRatio;
+		const double limit = std::fmin(0.2, std::fabs(turn) * 0.8);
+		const double steering = turn + std::fmax(-limit, std::fmin(limit, correction));
+		const double drive = driveDir * power * driveRatio;
+		// 纠偏后等比缩放，保证两侧都遵守当前斜坡和 Power 上限。
+		const double peak = std::fabs(drive) + std::fabs(steering);
+		const double scale = peak > power ? power / peak : 1.0;
+		left_motors.move((drive - steering) * scale);
+		right_motors.move((drive + steering) * scale);
+		pros::delay(static_cast<uint32_t>(std::fmin(kPeriodMs, std::ceil(timeout - elapsed))));
+	}
+	stop();
+}
+
+void GoArcCurve(float Power, Length Target, Time FullTime, Length Radius, Length DecelDist) {
+	runArcCurve(Power, Target, std::nullopt, FullTime, Radius, DecelDist);
+}
+
+void GoArcCurve(float Power, Angle Target, Time FullTime, Length Radius, Length DecelDist) {
+	runArcCurve(Power, 0_in, Target, FullTime, Radius, DecelDist);
+}
+
 // ============================================================
 // LaserGoForWardCurve — 前置激光距离曲线直行（无 PID）
 // ============================================================

@@ -330,6 +330,27 @@ void GoForWardCurveIMU(float Power, float Target, float FullTime, float DecelDis
                        std::optional<Angle> Heading = std::nullopt);
 
 /**
+ * @brief 定位轮和 IMU 闭环画弧，仅 autonomous 使用，不得在 opcontrol 循环内调用。
+ * @param Power     单侧功率上限 [0, 1]，0 直接刹停
+ * @param Target    弧长（用垂直定位轮行程近似），正进负退，绝对值不得超过半圆弧长
+ * @param FullTime  总超时，含起步和减速
+ * @param Radius    车体中心至圆心的有符号半径，正为圆心在左，负为圆心在右
+ * @param DecelDist 线性减速段弧长，0 表示不减速
+ *
+ * 例：GoArcCurve(0.6f, 24_in, 2000_msec, -18_in, 8_in);
+ * 半径小于半轮距时内轮会反转。零半径、超半圆或读数异常时刹停。
+ */
+void GoArcCurve(float Power, Length Target, Time FullTime, Length Radius, Length DecelDist);
+
+/**
+ * @brief 以 imu.getRotation() 为基准，向前沿最短圆弧到达绝对航向。
+ * 转向由目标决定，恰好相差 180° 时按 Radius 正左负右选择。
+ * 例：GoArcCurve(0.6f, 90_stDeg, 2500_msec, 18_in, 8_in);
+ * 仅 autonomous 使用，不得在 opcontrol 循环内调用。
+ */
+void GoArcCurve(float Power, Angle Target, Time FullTime, Length Radius, Length DecelDist);
+
+/**
  * @brief 前置激光距离读取函数类型
  * @return 当前测得距离（毫米）；VEX Distance Sensor 可直接返回 get_distance()
  */
