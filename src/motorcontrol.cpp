@@ -4,6 +4,7 @@
 #include "sensor.h"
 #include <cmath>
 #include "lemlib/config.hpp"
+#include "lemlib/util.hpp"
 #include "lemlib/tracking/TrackingWheelOdom.hpp"
 #include "hardware/IMU/V5InertialSensor.hpp"
 #include "hardware/Encoder/V5RotationSensor.hpp"
@@ -1425,21 +1426,20 @@ static void runArcCurve(float Power, Length ArcLength, std::optional<Angle> Head
 	const double radius = std::fabs(to_in(Radius));
 	const double decel = to_in(DecelDist);
 	const double startWheel = to_stRad(horizontalEncoder.getAngle());
-	const double startHeading = to_stRad(imu.getRotation());
+	const double startImu = to_stRad(imu.getRotation());
 	if (!std::isfinite(Power) || Power <= 0 || !std::isfinite(timeout) || timeout <= 0 ||
 	    !std::isfinite(radius) || radius == 0 || !std::isfinite(decel) || decel < 0 ||
-	    !std::isfinite(startWheel) || !std::isfinite(startHeading)) {
+	    !std::isfinite(startWheel) || !std::isfinite(startImu)) {
 		stop();
 		return;
 	}
 
-	// 只在规划时取最短角。IMU 返回连续转角，途中跨过 0° 不会切换转向。
+	// setPose 只调整里程计零点。绝对目标沿用 turnTo 的航向和最短角算法，
+	// 途中只取 IMU 连续转角的增量，避免把两个不同的零点混用。
 	double distance = to_in(ArcLength);
 	double sweep = distance / to_in(Radius);
 	if (Heading) {
-		sweep = std::remainder(to_stRad(*Heading) - startHeading, 2.0 * M_PI);
-		if (std::fabs(std::fabs(sweep) - M_PI) < 1e-9)
-			sweep = std::copysign(M_PI, to_in(Radius));
+		sweep = to_stRad(lemlib::angleError(*Heading, pose_getter().orientation));
 		distance = radius * std::fabs(sweep);
 	}
 	if (!std::isfinite(distance) || distance == 0 || std::fabs(sweep) > M_PI + 1e-9) {
@@ -1461,7 +1461,7 @@ static void runArcCurve(float Power, Length ArcLength, std::optional<Angle> Head
 		if (elapsed >= timeout) break;
 		// 单个纵向定位轮直接近似弧长，不重置编码器或 IMU。
 		const double traveled = (to_stRad(horizontalEncoder.getAngle()) - startWheel) * kWheelRadius;
-		const double turned = to_stRad(imu.getRotation()) - startHeading;
+		const double turned = to_stRad(imu.getRotation()) - startImu;
 		if (!std::isfinite(traveled) || !std::isfinite(turned)) break;
 		walkDistDisplay = traveled;
 		const double progress = driveDir * traveled;

@@ -343,8 +343,8 @@ void GoForWardCurveIMU(float Power, float Target, float FullTime, float DecelDis
 void GoArcCurve(float Power, Length Target, Time FullTime, Length Radius, Length DecelDist);
 
 /**
- * @brief 以 imu.getRotation() 为基准，向前沿最短圆弧到达绝对航向。
- * 转向由目标决定，恰好相差 180° 时按 Radius 正左负右选择。
+ * @brief 使用与 lemlib::turnTo 相同的里程计绝对航向，向前沿最短圆弧行驶。
+ * Radius 只取绝对值，转向由 turnTo 默认的最短角算法决定。途中用 IMU 增量纠偏。
  * 例：GoArcCurve(0.6f, 90_stDeg, 2500_msec, 18_in, 8_in);
  * 仅 autonomous 使用，不得在 opcontrol 循环内调用。
  */
