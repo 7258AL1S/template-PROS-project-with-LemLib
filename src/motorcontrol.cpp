@@ -2,6 +2,7 @@
 #include "laser_distance_curve.h"
 #include "motorcontrol.h"
 #include "sensor.h"
+#include <algorithm>
 #include <cmath>
 #include "lemlib/config.hpp"
 #include "lemlib/util.hpp"
@@ -1413,6 +1414,7 @@ static void runArcCurve(float Power, Length ArcLength, std::optional<Angle> Head
 	constexpr double kBreakawayPower = 0.02;
 	constexpr uint32_t kRampMs = 100;
 	constexpr uint32_t kPeriodMs = 10;
+	constexpr uint32_t kStopHoldMs = 150;
 
 	const uint32_t startTime = pros::millis();
 	left_motors.setBrakeMode(lemlib::BrakeMode::BRAKE);
@@ -1468,7 +1470,25 @@ static void runArcCurve(float Power, Length ArcLength, std::optional<Angle> Head
 		// 航向模式以 IMU 为终点判据，把剩余角换成英寸，避免定位轮偏置导致提前刹停。
 		const double angleLeft = turnDir * (sweep - turned);
 		const double remaining = Heading ? radius * angleLeft : std::fabs(distance) - progress;
-		if (Heading ? angleLeft <= kArrivalRad : remaining <= kArrivalIn) break;
+		if (Heading ? angleLeft <= kArrivalRad : remaining <= kArrivalIn) {
+			// 到位或越过目标时主动锁轮，给底盘留出刹停时间，再交给下一段动作。
+			left_motors.setBrakeMode(lemlib::BrakeMode::HOLD);
+			right_motors.setBrakeMode(lemlib::BrakeMode::HOLD);
+			stop();
+			const uint32_t brakeStart = pros::millis();
+			while (!pros::competition::is_disabled()) {
+				const uint32_t now = pros::millis();
+				const uint32_t held = now - brakeStart;
+				const double budget = timeout - (now - startTime);
+				if (held >= kStopHoldMs || budget <= 0) break;
+				const uint32_t waitMs = std::min(kPeriodMs, kStopHoldMs - held);
+				pros::delay(static_cast<uint32_t>(std::fmin(waitMs, std::ceil(budget))));
+			}
+			// 恢复自动阶段的常规刹车模式，避免后续动作继承 HOLD。
+			left_motors.setBrakeMode(lemlib::BrakeMode::BRAKE);
+			right_motors.setBrakeMode(lemlib::BrakeMode::BRAKE);
+			break;
+		}
 
 		const double slope = decel > 0 ? std::fmin(1.0, remaining / decel) : 1.0;
 		const double ramp = std::fmin(1.0, static_cast<double>(elapsed) / kRampMs);
