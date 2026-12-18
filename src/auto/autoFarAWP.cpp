@@ -17,7 +17,7 @@ void autoFarAWP(int StopFlag) {
     startAutoBackgroundTasks();
     GoForWardCurve(0.4, -34.5, 3000, 5.0f);
     GoForWardCurve(0.6, 1.5, 1200, 1.0f);
-    turnSettings.angularPID = lemlib::PID(5.0, 0.0, 0.13);
+    turnSettings.angularPID = lemlib::PID(5.0, 0.0, 0.2);
     lemlib::turnTo(-90_stDeg, 1200_msec, turnParams, turnSettings);
     GoForWardCurve(0.5, -5, 600, 1.0f);
     left_motors.move(-0.2);
@@ -29,7 +29,7 @@ void autoFarAWP(int StopFlag) {
 
 
 
-    GoForWardCurve(1.0,8.73,1000,2.0f);        // 新版：Power, Target, FullTime, DecelDist
+    GoForWardCurve(1.0,8.5,1000,2.0f);        // 新版：Power, Target, FullTime, DecelDist
 
     liftCmd = {50, 325, 500};
     liftGo = true;
@@ -68,13 +68,13 @@ void autoFarAWP(int StopFlag) {
     lemlib::turnTo(90_stDeg, 1300_msec, turnParams, turnSettings);
     pros::delay(100);
     ClawIntake();
-    GoForWardCurve(0.4,7.1,1000,2.0f); 
+    GoForWardCurve(0.5,7.5,1000,2.0f); 
     ClawClose();
-    pros::delay(150);
+    pros::delay(300);
     ClawStopIntake();
     liftCmd = {65, 314, 700};
     liftGo = true;
-    GoForWardCurve(0.8,-4.2,1000,2.0f); 
+    GoForWardCurve(0.8,-4.1,1000,2.0f); 
     turnSettings.angularPID = lemlib::PID(3.3, 0.0, 0.3);
     lemlib::turnTo(0_stDeg, 1000_msec, turnParams, turnSettings);
 
@@ -85,9 +85,11 @@ void autoFarAWP(int StopFlag) {
     LiftUpDegree(-35, 352, 580);
     ClawOpen();
     pros::delay(200);
-    GoForWardCurve(1.0,-11,1100,9.0f); 
-    lemlib::turnTo(-90_stDeg, 1000_msec, turnParams, turnSettings);
-    ClawClose();
+    GoForWardCurve(1.0,-15,1100,9.0f); 
+    liftCmd = {91, 359, 400};
+    liftGo = true;
+    lemlib::turnTo(-112_stDeg, 1000_msec, turnParams, turnSettings);
+
     if (StopFlag == 2) {
         autoActive = false;
         pros::delay(100);
@@ -97,4 +99,5 @@ void autoFarAWP(int StopFlag) {
     // 后续路线待补充。
     autoActive = false;
     pros::delay(100);
+    return;
 }

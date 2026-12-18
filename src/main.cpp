@@ -49,7 +49,7 @@ void initialize() {
 void disabled() {}
 
 // 自动名称表，索引 0 对应 auton=1
-constexpr int kAutonCount = 9;
+constexpr int kAutonCount = 10;
 const char* const kAutonNames[kAutonCount] = {
     "Auto1 近场30分",
     "Auto2 远场30分",
@@ -59,8 +59,8 @@ const char* const kAutonNames[kAutonCount] = {
     "Auto6 远场10分",
 	"Auto7 近场AWP",
     "Auto8 +技吧物业",
-    "Auto9 近场吃队友AW"
-
+    "Auto9 近场吃队友AW",
+	"Auto10 45度开AW"
 
 
 };
@@ -171,6 +171,9 @@ void autonomous() {
 			break;
 		case 9:
 			auto1(6);
+			break;
+		case 10:
+			auto45Begining(1);
 			break;
 		default:
 			break;

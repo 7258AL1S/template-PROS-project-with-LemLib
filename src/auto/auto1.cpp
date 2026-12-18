@@ -13,7 +13,7 @@ void auto1(int StopFlag) {
     Claw_return.brake();
 
     TugglePick.move(127);
-    pros::delay(500);
+    pros::delay(400);
     TugglePick.move(0);
     
 
@@ -30,10 +30,18 @@ void auto1(int StopFlag) {
     lemlib::MoveToPointSettings settings;
     lemlib::TurnToParams turnParams;
     lemlib::TurnToSettings turnSettings;
+
+    lemlib::TurnToSettings turnSettings45;
+    lemlib::TurnToSettings turnSettings90;
+    lemlib::TurnToSettings turnSettings135;
+    turnSettings45.angularPID = lemlib::PID(4.8, 0.0, 0.35);
+    turnSettings90.angularPID = lemlib::PID(5.0, 0.0, 0.45);
+    turnSettings135.angularPID = lemlib::PID(5.7, 0.0, 0.5);
+
    
 ////////技能赛的数值是6.5，场地赛的应该6.3。因为场地赛6.5第一步走多了。
     // GoForWard(1.0,-10.3,1000,pid);            // 旧版
-    GoForWardCurve(1.0,7.17,1200,2.0f);        // 新版：Power, Target, FullTime, DecelDist
+    GoForWardCurve(1.0,7.3,1200,2.0f);        // 新版：Power, Target, FullTime, DecelDist
 
 
 
@@ -41,10 +49,10 @@ void auto1(int StopFlag) {
     liftGo = true;
     //TurnCurve(1.0, 90.0, 800, 15.0);  
     turnSettings.angularPID = lemlib::PID(1.63, 0.0, 0.13);
-    lemlib::turnTo(-90_stDeg, 900_msec, turnParams, turnSettings);
-    GoForWardCurve(1.0,13.1,1000,9.0f); 
-    left_motors.move(0.2);
-	right_motors.move(0.2);
+    lemlib::turnTo(-90_stDeg, 900_msec, turnParams, turnSettings90);
+    GoForWardCurve(1.0,4.5,1000,1.0f); 
+    left_motors.move(0.3);
+	right_motors.move(0.3);
     LiftUpDegree(-29, 350, 550);
     
     pros::delay(10);
@@ -57,7 +65,7 @@ void auto1(int StopFlag) {
     pros::delay(100);
     /////
 
-    GoForWardCurve(1.0,-8.85,1000,4.0f);
+    GoForWardCurve(1.0,-9.47,1000,2.0f);
  
 
     if(StopFlag == 1){
@@ -68,7 +76,7 @@ void auto1(int StopFlag) {
     }
 
     turnSettings.angularPID = lemlib::PID(2.5, 0.0, 0.1);
-    lemlib::turnTo(-45_stDeg, 1000_msec, turnParams, turnSettings);
+    lemlib::turnTo(-45_stDeg, 900_msec, turnParams, turnSettings45);
     liftCmd = {-60, 359, 500};
     liftGo = true;
 
@@ -76,27 +84,27 @@ void auto1(int StopFlag) {
 
     ClawOpen();
     ClawIntake();
-    GoForWardCurveIMU(1.0,20.5,1600,9.5f);
+    GoForWardCurveIMU(1.0,21.1,1600,3.0f);
     pros::delay(50);
     ClawClose();
     pros::delay(150);   
     ClawStopIntake();
     liftCmd = {55, 344, 320};
     liftGo = true;
-    GoForWardCurve(1.0,2.8,600,1.0f);
+    GoForWardCurve(1.0,2.7,700,1.0f);
 
     turnSettings.angularPID = lemlib::PID(1.5, 0.0, 0.12);
-    lemlib::turnTo(-180_stDeg, 1200_msec, turnParams, turnSettings);
+    lemlib::turnTo(-180_stDeg, 1100_msec, turnParams, turnSettings135);
     
     liftCmd = {55, 330, 450};
     liftGo = true;
-    GoForWardCurveIMU(0.9,10.5,1000,7.0f); 
+    GoForWardCurveIMU(0.9,10.3,1000,1.0f); 
     left_motors.move(0.25);
 	right_motors.move(0.25);
-    LiftUpDegree(-40, 350, 650);
+    LiftUpDegree(40, 352, 450);
 
     
-    pros::delay(100);
+
     lift1.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
 	lift2.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
 	lift1.brake();
@@ -108,7 +116,7 @@ void auto1(int StopFlag) {
     left_motors.move(0);
 	right_motors.move(0);
 //原来7.9
-    GoForWardCurve(1.0,-9.6,1200,3.0f); ///////
+    GoForWardCurve(1.0,-10.0,1200,2.0f); ///////
     liftCmd = {-70, 359, 650};
     liftGo = true;
 
@@ -123,10 +131,10 @@ void auto1(int StopFlag) {
 	right_motors.brake();
     pros::delay(100);
     turnSettings.angularPID = lemlib::PID(2.5, 0.0, 0.1);
-    lemlib::turnTo(-135_stDeg, 1000_msec, turnParams, turnSettings);
+    lemlib::turnTo(-135_stDeg, 1000_msec, turnParams, turnSettings45);
     ClawOpen();
     ClawIntake();
-    GoForWardCurve(1.0,20.5,1600,8.5f);
+    GoForWardCurve(1.0,20.6,1600,3.0f);
     pros::delay(50);
     ClawClose();
     pros::delay(150);   
@@ -134,19 +142,19 @@ void auto1(int StopFlag) {
     liftCmd = {70, 305, 1000};
     liftGo = true;
     if(StopFlag == 3 || StopFlag == 5){//30分；5用于继续衔接AutoSkill
-        GoForWardCurve(1.0,3.7,780,1.0f);
+        GoForWardCurve(1.0,2.6,780,1.0f);
         //liftCmd = {60, 300, 400};
         //liftGo = true;
         turnSettings.angularPID = lemlib::PID(1.7, 0.0, 0.12);
         
-        lemlib::turnTo(90_stDeg, 900_msec, turnParams, turnSettings);
+        lemlib::turnTo(90_stDeg, 900_msec, turnParams, turnSettings135);
         pros::delay(100);
         liftCmd = {100, 300, 400};
         liftGo = true;
-        GoForWardCurveIMU(0.9,11.5,1000,8.0f); 
+        GoForWardCurveIMU(0.9,7.5,1000,1.0f); 
         left_motors.move(0.2);
         right_motors.move(0.2);
-        LiftUpDegree(-30, 345, 900);
+        LiftUpDegree(50, 345, 500);
 
         
         ClawOpen();
@@ -165,19 +173,18 @@ void auto1(int StopFlag) {
         
     } else if(StopFlag == 4){//AWP
         pros::delay(100);
-        GoForWardCurve(1.0,-18.8,1600,9.0f);
+        GoForWardCurve(1.0,-16.5,1600,2.5f);
         turnSettings.angularPID = lemlib::PID(1.7, 0.0, 0.1);
-        lemlib::turnTo(116.57_stDeg, 1200_msec, turnParams, turnSettings);
-        liftCmd = {65, 305, 600};
+        lemlib::turnTo(116.57_stDeg, 1100_msec, turnParams, turnSettings90);
+        liftCmd = {65, 317, 600};
         liftGo = true;
-        GoForWardCurveIMU(1.0,31,2100,12.0f);
+        GoForWardCurveIMU(1.0,28,2100,3.0f);
         //GoForWardCurve(1.0,35,2500,8.0f);
-        left_motors.move(0.4);
-        right_motors.move(0.4);
-        pros::delay(300);
-        LiftUpDegree(-30, 345, 1000);
+        left_motors.move(0.3);
+        right_motors.move(0.3);
+        pros::delay(310);
+        LiftUpDegree(50, 345, 750);
 
-        pros::delay(200);
         lift1.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
         lift2.set_brake_mode(pros::E_MOTOR_BRAKE_COAST);
         lift1.brake();
@@ -191,19 +198,19 @@ void auto1(int StopFlag) {
 
     } else if (StopFlag == 6) {//最吃队友的awp
         //转到0度，放得分物
-        GoForWardCurve(1.0,4.35,780,1.0f);
+        GoForWardCurve(1.0,4.6,780,1.0f);
         //liftCmd = {60, 300, 400};
         //liftGo = true;
         turnSettings.angularPID = lemlib::PID(1.63, 0.0, 0.12);
         
-        lemlib::turnTo(0_stDeg, 900_msec, turnParams, turnSettings);
+        lemlib::turnTo(0_stDeg, 1000_msec, turnParams, turnSettings135);
         pros::delay(1000);
         liftCmd = {100, 305, 400};
         liftGo = true;
-        GoForWardCurveIMU(0.9,11.5,1000,8.0f); 
+        GoForWardCurveIMU(0.9,11.4,1000,8.0f); 
         left_motors.move(0.2);
         right_motors.move(0.2);
-        LiftUpDegree(-30, 345, 900);
+        LiftUpDegree(40, 352, 1000);
 
         
         ClawOpen();

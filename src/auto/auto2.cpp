@@ -12,7 +12,7 @@ void auto2(int StopFlag) {
     Claw_return.brake();
 
     TugglePick.move(127);
-    pros::delay(500);
+    pros::delay(450);
     TugglePick.move(0);
     
 
@@ -32,7 +32,7 @@ void auto2(int StopFlag) {
    
 
     // GoForWard(1.0,-10.3,1000,pid);            // 旧版
-    GoForWardCurve(1.0,7.4,1000,2.0f);        // 新版：Power, Target, FullTime, DecelDist
+    GoForWardCurve(1.0,7.5,1000,2.0f);        // 新版：Power, Target, FullTime, DecelDist
 
 
 
@@ -68,21 +68,21 @@ void auto2(int StopFlag) {
         GoForWardCurve(0.8,15,1100,9.0f); 
         ClawClose();
         ClawIntake();
-        GoForWardCurve(0.3,20,2000,9.0f);
+        GoForWardCurve(0.3,21.3,2000,9.0f);
         turnSettings.angularPID = lemlib::PID(3.0, 0.0, 0.1); 
-        lemlib::turnTo(130_stDeg, 900_msec, turnParams, turnSettings);
+        lemlib::turnTo(128_stDeg, 900_msec, turnParams, turnSettings);
         //ClawOpen();
-        GoForWardCurve(0.3,14,2000,9.0f); 
+        GoForWardCurve(0.2,20,2000,9.0f); 
         pros::delay(50);
         ClawClose();
-        pros::delay(100);
+        pros::delay(200);
         liftCmd = {100, 340, 500};
         liftGo = true;   
         GoForWardCurve(0.8,-21,1100,9.0f); 
         ClawStopIntake();
         liftCmd = {100, 325, 1000};
         liftGo = true;    
-        lemlib::turnTo(75_stDeg, 900_msec, turnParams, turnSettings);
+        lemlib::turnTo(90_stDeg, 900_msec, turnParams, turnSettings);
         GoForWardCurve(0.8,15,1100,9.0f); 
         left_motors.move(0.2);
 	    right_motors.move(0.2);
