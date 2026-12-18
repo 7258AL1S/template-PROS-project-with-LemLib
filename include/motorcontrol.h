@@ -366,35 +366,24 @@ using LaserDistanceReader = std::int32_t (*)();
 void SetFrontLaserDistanceReader(LaserDistanceReader Reader);
 
 /**
- * @brief 前置激光距离曲线直行（Target 与 DecelDist 单位均为 mm，无 PID）
- * @param Power     最大功率绝对值 [0, 1.0]
- * @param Target    目标激光距离（毫米，恒为正）
- * @param FullTime  超时时间（毫秒），到时强制刹车退出
- * @param DecelDist 目标两侧的线性减速区（毫米，恒为正）
+ * @brief 激光定距直行，使用纵向定位轮测速、PD 和随车速衰减的静摩擦补偿。
+ * @param Power    最大功率绝对值，限幅到 1
+ * @param Target   目标前置激光读数（mm，正值）
+ * @param FullTime 总超时（ms），包括测速和到位确认
  *
- * 激光读数大于 Target 时前进，小于 Target 时后退；进入 10mm 到位窗口后刹车。
- * 允许越过目标后低速反向纠偏。接口未绑定、参数非法、读数无效或未检测到物体
- * （9999mm）时立即刹车退出。
- *
- * 注意：此函数为阻塞式，仅用于 autonomous() 中，
- * 不得在 opcontrol() 循环内调用。
+ * 读数偏大前进，偏小后退。误差 ≤5 mm 时刹车，漂移至 ≥9 mm 重新纠偏；
+ * 刹车期间速度 ≤30 mm/s 持续 60 ms 后退出。失去目标、传感器异常、
+ * 参数无效、超时或禁用时刹车退出。仅 autonomous 使用，不得在 opcontrol 循环内调用。
  */
-void LaserGoForWardCurve(float Power, float Target, float FullTime, float DecelDist);
+void LaserGoForWardCurve(float Power, float Target, float FullTime);
 
 /**
- * @brief 前置激光距离曲线直行，使用 IMU 保持指定航向
- * @param Power     最大功率绝对值 [0, 1.0]
- * @param Target    目标激光距离（毫米，恒为正）
- * @param FullTime  超时时间（毫秒）
- * @param DecelDist 目标两侧的线性减速区（毫米，恒为正）
- * @param Heading   可选的绝对 IMU 航向；省略时锁定进入函数时的航向
- *
- * 激光传感器负责距离闭环，IMU 负责左右轮差速纠偏。Heading 使用
- * imu.getRotation() 的角度基准，例如 0_stDeg；不会重置 IMU。
- * 接口未绑定、参数非法、读数无效、超时或机器人被禁用时立即刹车退出。
+ * @brief 与 LaserGoForWardCurve 共用距离控制，额外用 IMU 做航向 PD 纠偏。
+ * @param Heading 可选的绝对 IMU 航向，例如 0_stDeg；省略时锁定进入时的
+ *                imu.getRotation()，不重置 IMU。前三个参数及退出条件同上。
  * 仅 autonomous 使用，不得在 opcontrol 循环内调用。
  */
-void LaserGoForWardCurveIMU(float Power, float Target, float FullTime, float DecelDist,
+void LaserGoForWardCurveIMU(float Power, float Target, float FullTime,
                             std::optional<Angle> Heading = std::nullopt);
 
 /**

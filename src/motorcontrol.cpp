@@ -1519,7 +1519,7 @@ void GoArcCurve(float Power, Angle Target, Time FullTime, Length Radius, Length 
 }
 
 // ============================================================
-// LaserGoForWardCurve — 前置激光距离曲线直行（无 PID）
+// 前置激光定距：激光给位置误差，纵向定位轮给 D 项速度反馈。
 // ============================================================
 static LaserDistanceReader frontLaserDistanceReader = nullptr;
 
@@ -1527,109 +1527,83 @@ void SetFrontLaserDistanceReader(LaserDistanceReader Reader) {
 	frontLaserDistanceReader = Reader;
 }
 
-void LaserGoForWardCurve(float Power, float Target, float FullTime, float DecelDist) {
-	constexpr uint32_t kRampTimeMs = 100;
+// 仅 autonomous 使用，不得在 opcontrol 循环内调用。Heading 为空时不访问 IMU。
+static void runLaserDrive(float Power, float Target, float FullTime, std::optional<Angle> Heading) {
+	constexpr double kWheelRadiusMm = 25.4;  // 2 英寸直连纵向定位轮
+	constexpr uint32_t kPeriodMs = 10;
+	constexpr float kHeadingKp = 0.02f;      // 功率/度
+	constexpr float kHeadingKd = 0.0005f;    // 功率/(度/秒)
+	constexpr float kMaxHeadingPower = 0.2f;
+	using laser_distance_curve::CommandState;
 
-	// SmartPort 尚未接入时保持失效安全，绝不在没有距离反馈时驱动底盘。
-	if (frontLaserDistanceReader == nullptr || FullTime <= 0.0f) {
+	const auto brake = [] {
 		left_motors.brake();
 		right_motors.brake();
-		return;
-	}
-
-	const uint32_t startTime = pros::millis();
+	};
 	left_motors.setBrakeMode(lemlib::BrakeMode::BRAKE);
 	right_motors.setBrakeMode(lemlib::BrakeMode::BRAKE);
 
-	// 仅 autonomous 使用：超时、禁用或失去有效读数时立即退出。
-	while (pros::millis() - startTime < FullTime && !pros::competition::is_disabled()) {
-		const std::int32_t currentDistanceMm = frontLaserDistanceReader();
-		auto command = laser_distance_curve::calculateCommand(
-			Power, currentDistanceMm, Target, DecelDist);
-
-		if (command.state != laser_distance_curve::CommandState::DRIVE) {
-			break;
-		}
-
-		// 只限制起步冲击；接近目标时的双向减速由距离曲线负责。
-		const uint32_t elapsed = pros::millis() - startTime;
-		if (elapsed < kRampTimeMs) {
-			command.power *= elapsed / static_cast<float>(kRampTimeMs);
-		}
-
-		left_motors.move(command.power);
-		right_motors.move(command.power);
-		pros::delay(3);
+	const auto reader = frontLaserDistanceReader;
+	const float heading = Heading ? static_cast<float>(to_stDeg(*Heading)) : 0.0f;
+	if (!reader || !std::isfinite(FullTime) || FullTime <= 0 || !std::isfinite(heading)) {
+		brake();
+		return;
 	}
 
-	left_motors.brake();
-	right_motors.brake();
+	laser_distance_curve::Controller control(Power, Target);
+	const float maxPower = std::min(1.0f, std::fabs(Power));
+	const uint32_t start = pros::millis();
+	uint32_t lastTime = start;
+	std::optional<float> lastHeading;
+	while (pros::millis() - start < FullTime && !pros::competition::is_disabled()) {
+		const auto distance = reader();
+		const double wheelMm = to_stRad(horizontalEncoder.getAngle()) * kWheelRadiusMm;
+		const uint32_t now = pros::millis();
+		const auto command = control.update(distance, wheelMm, now);
+		if (command.state != CommandState::DRIVE && command.state != CommandState::BRAKE) break;
+
+		float correction = 0;
+		if (Heading) {
+			const float current = static_cast<float>(to_stDeg(imu.getRotation()));
+			const float error = std::remainder(heading - current, 360.0f);
+			if (!std::isfinite(error)) break;
+			// 首拍不算微分，跨 0° 时只取最短转角。倒车时纠偏符号不变。
+			const uint32_t dt = now - lastTime;
+			const float rate = lastHeading && dt
+			    ? std::remainder(current - *lastHeading, 360.0f) * 1000.0f / dt : 0.0f;
+			if (!std::isfinite(rate)) break;
+			lastHeading = current;
+			lastTime = now;
+			const float limit = std::min(kMaxHeadingPower, std::fabs(command.power) * 0.5f);
+			correction = std::clamp(kHeadingKp * error - kHeadingKd * rate, -limit, limit);
+		}
+
+		if (pros::millis() - start >= FullTime || pros::competition::is_disabled()) break;
+		if (command.state == CommandState::BRAKE) {
+			brake();
+		} else {
+			// 给差速留余量，任一侧都不超出 Power，也不因航向修正而反转。
+			const float base = std::clamp(command.power, -maxPower + std::fabs(correction),
+			                              maxPower - std::fabs(correction));
+			left_motors.move(base - correction);
+			right_motors.move(base + correction);
+		}
+		const float remaining = FullTime - (pros::millis() - start);
+		if (remaining < 1.0f) break;
+		pros::delay(static_cast<uint32_t>(std::min(remaining, static_cast<float>(kPeriodMs))));
+	}
+	brake();
 }
 
 // 仅 autonomous 使用，不得在 opcontrol 循环内调用。
-void LaserGoForWardCurveIMU(float Power, float Target, float FullTime, float DecelDist,
-	                         std::optional<Angle> Heading) {
-	constexpr float kHeadingKp = 0.02f;       // 功率/度，需在实车上微调
-	constexpr float kMaxHeadingPower = 0.2f; // 限制 IMU 纠偏对直行的影响
-	constexpr uint32_t kRampTimeMs = 100;
+void LaserGoForWardCurve(float Power, float Target, float FullTime) {
+	runLaserDrive(Power, Target, FullTime, std::nullopt);
+}
 
-	const float maxPower = fminf(fabs(Power), 1.0f);
-	if (frontLaserDistanceReader == nullptr ||
-	    !std::isfinite(Power) || maxPower <= 0.0f ||
-	    !std::isfinite(Target) || Target <= 0.0f ||
-	    !std::isfinite(FullTime) || FullTime <= 0.0f ||
-	    !std::isfinite(DecelDist) || DecelDist <= 0.0f) {
-		left_motors.brake();
-		right_motors.brake();
-		return;
-	}
-
-	const float heading = static_cast<float>(
-		(Heading ? *Heading : imu.getRotation()).convert(deg));
-	if (!std::isfinite(heading)) {
-		left_motors.brake();
-		right_motors.brake();
-		return;
-	}
-
-	const uint32_t startTime = pros::millis();
-	left_motors.setBrakeMode(lemlib::BrakeMode::BRAKE);
-	right_motors.setBrakeMode(lemlib::BrakeMode::BRAKE);
-
-	// 超时、禁用、到位、失去有效读数或传感器异常时退出。
-	while (pros::millis() - startTime < FullTime && !pros::competition::is_disabled()) {
-		const std::int32_t currentDistanceMm = frontLaserDistanceReader();
-		auto command = laser_distance_curve::calculateCommand(
-			Power, currentDistanceMm, Target, DecelDist);
-		if (command.state != laser_distance_curve::CommandState::DRIVE ||
-		    !std::isfinite(command.power)) {
-			break;
-		}
-
-		const uint32_t elapsed = pros::millis() - startTime;
-		if (elapsed < kRampTimeMs) {
-			command.power *= elapsed / static_cast<float>(kRampTimeMs);
-		}
-
-		const float currentHeading = static_cast<float>(imu.getRotation().convert(deg));
-		if (!std::isfinite(currentHeading)) break;
-
-		// 正航向误差要求逆时针：左减、右加；倒车时仍用相同的转向符号。
-		const float headingError = std::remainder(heading - currentHeading, 360.0f);
-		if (!std::isfinite(headingError)) break;
-		const float correctionLimit = fminf(kMaxHeadingPower, fabs(command.power) * 0.5f);
-		const float correction = fmaxf(-correctionLimit,
-		                               fminf(kHeadingKp * headingError, correctionLimit));
-		// 给较快一侧留出纠偏余量，同时两侧功率不超过 Power、不反向。
-		const float direction = command.power >= 0.0f ? 1.0f : -1.0f;
-		const float base = direction * fminf(fabs(command.power), maxPower - fabs(correction));
-		left_motors.move(base - correction);
-		right_motors.move(base + correction);
-		pros::delay(10);
-	}
-
-	left_motors.brake();
-	right_motors.brake();
+// 仅 autonomous 使用，不得在 opcontrol 循环内调用。
+void LaserGoForWardCurveIMU(float Power, float Target, float FullTime, std::optional<Angle> Heading) {
+	if (!Heading) Heading = imu.getRotation();
+	runLaserDrive(Power, Target, FullTime, Heading);
 }
 
 // ============================================================

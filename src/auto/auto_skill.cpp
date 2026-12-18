@@ -44,12 +44,12 @@ void auto_skill(int StopFlag) {
         lemlib::turnTo(180_stDeg, 1000_msec, turnParams, turnSettings90);
         ClawOpen();
         ClawIntake();
-        LaserGoForWardCurveIMU(0.8, IntakeLaser, 1100, 300.0f);
+        LaserGoForWardCurveIMU(0.8f, IntakeLaser, 1100);
         pros::delay(200);
         ClawClose();
         liftCmd = {30,350,300};
         liftGo = true;
-        LaserGoForWardCurveIMU(0.8, PutLaser, 1100, 300.0f);
+        LaserGoForWardCurveIMU(0.8f, PutLaser, 1100);
         ClawStopIntake();
         
         lemlib::turnTo(90_stDeg, 1000_msec, turnParams, turnSettings0);
@@ -81,13 +81,13 @@ void auto_skill(int StopFlag) {
     //ClawOpen();
     //ClawClose();
     ClawIntake();
-    LaserGoForWardCurve(0.8,IntakeLaser-10,1200,300.0f);
+    LaserGoForWardCurve(0.8f, IntakeLaser - 10, 1200);
     pros::delay(280);//吸第四个导入
     ClawClose();
     pros::delay(60);
     /*
     //////////////停泊/////////////////78停泊
-    LaserGoForWardCurve(0.8,PutLaser-60,1200,300.0f);
+    LaserGoForWardCurve(0.8f, PutLaser - 60, 1200);
 
     lemlib::turnTo(50_stDeg, 1200_msec, turnParams, turnSettings45);
     liftCmd = {65, 300, 1100};
@@ -113,7 +113,7 @@ void auto_skill(int StopFlag) {
     liftCmd = {40, 344, 300};
     liftGo = true;
 
-    LaserGoForWardCurveIMU(0.8,PutLaser+125,2000,300.0f);
+    LaserGoForWardCurveIMU(0.8f, PutLaser + 125, 2000);
     lemlib::turnTo(29_stDeg, 1000_msec, turnParams, turnSettingsDT);
     liftCmd = {55, 340, 600};
     liftGo = true;
@@ -137,13 +137,13 @@ void auto_skill(int StopFlag) {
     liftCmd = {-55, 359, 600};
     liftGo = true;
     ClawIntake();
-    LaserGoForWardCurve(0.8,IntakeLaser-10,1500,300.0f);
+    LaserGoForWardCurve(0.8f, IntakeLaser - 10, 1500);
     pros::delay(280);//吸第5个导入
     ClawClose();
     liftCmd = {70, 325, 900};
     liftGo = true;
     ClawRevise(false);
-    LaserGoForWardCurveIMU(0.8,PutLaser+120,1600,300.0f);
+    LaserGoForWardCurveIMU(0.8f, PutLaser + 120, 1600);
     lemlib::turnTo(28_stDeg, 1200_msec, turnParams, turnSettingsDT);
     
     GoForWardCurveIMU(0.8,9.0,900,8.0f);
@@ -164,7 +164,7 @@ void auto_skill(int StopFlag) {
     liftCmd = {-55, 359, 600};
     liftGo = true;
     ClawIntake();
-    LaserGoForWardCurve(0.8,IntakeLaser-7,1200,300.0f);
+    LaserGoForWardCurve(0.8f, IntakeLaser - 7, 1200);
     pros::delay(250);//吸第6个导入
     ClawClose();
 
@@ -202,13 +202,13 @@ void auto_skill(int StopFlag) {
     liftCmd = {-55, 359, 600};
     liftGo = true;
     ClawIntake();
-    LaserGoForWardCurve(0.8,IntakeLaser-10,1500,300.0f);
+    LaserGoForWardCurve(0.8f, IntakeLaser - 10, 1500);
     pros::delay(250);//吸第6个导入
     ClawClose();
     liftCmd = {75, 265, 850};
     liftGo = true;
     ClawRevise(false);
-    LaserGoForWardCurveIMU(0.8,PutLaser+110,1600,300.0f);
+    LaserGoForWardCurveIMU(0.8f, PutLaser + 110, 1600);
     lemlib::turnTo(30_stDeg, 1200_msec, turnParams, turnSettingsDT);
     
     GoForWardCurveIMU(0.8,9.0,900,8.0f);
